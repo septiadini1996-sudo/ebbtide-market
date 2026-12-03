@@ -143,6 +143,19 @@ function drawSky(ctx, mode, vt = 0) {
   if (mode === 'title') { sea.addColorStop(0, '#3d9bd6'); sea.addColorStop(0.25, '#2E8FE8'); sea.addColorStop(1, '#0d4d80'); }
   else { sea.addColorStop(0, '#57b6ec'); sea.addColorStop(0.3, '#2E8FE8'); sea.addColorStop(1, '#10619e'); }
   ctx.fillStyle = sea; ctx.fillRect(0, 300, W, H - 300);
+  // depth bands in the open water and a deepening toward the frame's foot
+  for (let i = 0; i < 3; i++) {
+    const by = 486 + i * 96;
+    const bg = ctx.createRadialGradient(640, by, 20, 640, by, 760);
+    bg.addColorStop(0, 'rgba(217,242,251,0.07)');
+    bg.addColorStop(1, 'rgba(217,242,251,0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.ellipse(640, by, 760, 30, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const deep = ctx.createLinearGradient(0, 640, 0, H);
+  deep.addColorStop(0, 'rgba(6,37,78,0)');
+  deep.addColorStop(1, 'rgba(6,37,78,0.20)');
+  ctx.fillStyle = deep; ctx.fillRect(0, 640, W, H - 640);
   // golden-hour breath on the horizon — a wide, soft band of dawn gold
   // where sky meets sea, the light the whole scene is lit by
   const hg = ctx.createRadialGradient(640, 302, 30, 640, 302, 720);
@@ -261,6 +274,34 @@ function drawApron(ctx, sim, water, vt) {
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.ellipse(sx, sy, rx, rx * 0.36, 0, 0, Math.PI * 2); ctx.fill();
   }
+  // tonal patchwork — the mudflat is ground that has lived, in broad
+  // uneven washes of its own colour, never one flat fill
+  for (let i = 0; i < 9; i++) {
+    const px = 190 + hash2(i, 449) * 900, py = 250 + hash2(i, 457) * 330;
+    const rx = 90 + hash2(i, 461) * 170;
+    ctx.fillStyle = `rgba(${i % 2 ? '38,74,116' : '146,172,200'},0.10)`;
+    ctx.beginPath(); ctx.ellipse(px, py, rx, rx * 0.34, hash2(i, 463) * 0.6 - 0.3, 0, Math.PI * 2); ctx.fill();
+  }
+  // pebbles and shell grit scattered on the flat
+  for (let i = 0; i < 70; i++) {
+    const px = 150 + hash2(i, 467) * 980, py = 240 + hash2(i, 479) * 380;
+    ctx.globalAlpha = 0.05 + hash2(i, 487) * 0.13;
+    ctx.fillStyle = hash2(i, 491) > 0.5 ? '#FFF3D6' : '#06254E';
+    ctx.beginPath(); ctx.arc(px, py, 0.8 + hash2(i, 499) * 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // sea-grass tufts gripping the island's front-left edge
+  ctx.strokeStyle = 'rgba(47,138,84,0.75)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  for (let i = 0; i < 12; i++) {
+    const t = hash2(i, 503);
+    const gx = 95 + t * 545 + 16 + hash2(i, 509) * 22, gy = 384 + t * 264 - 4 + hash2(i, 511) * 10;
+    for (let b = -1; b <= 1; b++) {
+      ctx.beginPath(); ctx.moveTo(gx, gy);
+      ctx.quadraticCurveTo(gx + b * 3, gy - 6, gx + b * 5, gy - 9 - hash2(i, 521 + b + 1) * 5);
+      ctx.stroke();
+    }
+  }
+  ctx.lineCap = 'butt';
   // wet sheen streaks on the mud
   ctx.strokeStyle = 'rgba(217,242,251,0.20)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
   for (let i = 0; i < 11; i++) {
@@ -391,6 +432,11 @@ function drawPlot(ctx, sim, plot, water, vt, mode) {
     ctx.fillStyle = p === 0 ? 'rgba(6,37,78,0.55)' : GOLD;
     ctx.beginPath(); ctx.arc(x - TW / 2 + 14 + p * 9, y + TH / 2 - 8, 2.6, 0, Math.PI * 2); ctx.fill();
   }
+  if (plot.building && !flooded) {
+    // the long dawn shadow the structure throws across its own plot
+    ctx.fillStyle = 'rgba(6,37,78,0.16)';
+    ctx.beginPath(); ctx.ellipse(x + 20, y + 15, 62, 12, 0.12, 0, Math.PI * 2); ctx.fill();
+  }
   if (plot.building) drawBuilding(ctx, plot, x, y, flooded, vt, mode);
   if (flooded) {
     // translucent water sheet: the drowned mud and boardwalk rim show
@@ -399,6 +445,17 @@ function drawPlot(ctx, sim, plot, water, vt, mode) {
     g.addColorStop(0, 'rgba(46,143,232,0.72)'); g.addColorStop(1, 'rgba(11,95,165,0.93)');
     ctx.fillStyle = g;
     diamond(ctx, x, y + 2, TW - 2, TH - 1); ctx.fill();
+    // caustic light squiggles dancing on the flood sheet
+    ctx.strokeStyle = 'rgba(217,242,251,0.30)'; ctx.lineWidth = 1.4;
+    for (let k = 0; k < 3; k++) {
+      const cy2 = y - 12 + k * 13 + (hash2(idx, 541 + k) - 0.5) * 5;
+      ctx.beginPath();
+      for (let s = 0; s <= 6; s++) {
+        const px = x - 52 + s * 17, py = cy2 + Math.sin(s * 1.7 + idx + vt * 1.3 + k) * 2.2;
+        if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
     // ripple rings spreading on the sheet
     ctx.strokeStyle = 'rgba(255,243,214,0.5)';
     for (let k = 0; k < 2; k++) {
@@ -411,6 +468,26 @@ function drawPlot(ctx, sim, plot, water, vt, mode) {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+    if (plot.building) {
+      // the drowned stall reflected in its own flood: a soft light smear
+      // and broken dashes under its base, trembling on the sheet
+      const rg2 = ctx.createRadialGradient(x, y + 14, 2, x, y + 14, 46);
+      rg2.addColorStop(0, 'rgba(255,243,214,0.17)');
+      rg2.addColorStop(1, 'rgba(255,243,214,0)');
+      ctx.fillStyle = rg2;
+      ctx.beginPath(); ctx.ellipse(x, y + 14, 46, 14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,243,214,0.55)'; ctx.lineCap = 'round';
+      for (let k = 0; k < 3; k++) {
+        const len = 20 + hash2(idx, 431 + k) * 22;
+        ctx.globalAlpha = 0.22 - k * 0.06;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x - len / 2 + (hash2(idx, 439 + k) - 0.5) * 8, y + 9 + k * 6);
+        ctx.lineTo(x + len / 2 + (hash2(idx, 443 + k) - 0.5) * 8, y + 9 + k * 6);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+    }
     // foam outline on all four edges — the waterline itself
     ctx.strokeStyle = 'rgba(255,243,214,0.8)'; ctx.lineWidth = 2;
     diamond(ctx, x, y + 2, TW - 2, TH - 1); ctx.stroke();
@@ -471,7 +548,7 @@ function drawDeckProps(ctx, plot, x, py) {
   const idx = plot.row * 6 + plot.col;
   const slots = [[-64, 12], [62, 10], [-44, 24], [46, 24]];
   const start = Math.floor(hash2(idx, 83) * slots.length);
-  const n = 2 + Math.floor(hash2(idx, 87) * 2); // 2–3 props
+  const n = 3 + Math.floor(hash2(idx, 87) * 2); // 3–4 props — a worked stall is a cluttered stall
   for (let k = 0; k < n; k++) {
     const [dx, dy] = slots[(start + k) % slots.length];
     const px = x + dx + (hash2(idx, 97 + k) - 0.5) * 8;
@@ -565,13 +642,24 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
     ctx.fillStyle = g; ctx.fillRect(x0, y0, w, h);
     ctx.restore();
   };
+  const DX = 9, DY = 5; // the iso depth every structure now carries
   const body = (w, h, col) => {
+    // side face first — the wall has thickness, the stall is a structure
+    ctx.fillStyle = shade(col, 0.60);
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2 + DX, DY); ctx.lineTo(w / 2 + DX, -h + DY); ctx.lineTo(w / 2, -h); ctx.closePath();
+    ctx.fill(); ctx.stroke();
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.moveTo(-w / 2, 0); ctx.lineTo(-w / 2, -h); ctx.lineTo(w / 2, -h); ctx.lineTo(w / 2, 0); ctx.closePath();
     ctx.fill(); lightWash(-w / 2, -h, w, h); ctx.stroke();
   };
   const roofTrap = (wTop, wBot, h, col) => {
+    // the roof's shaded right slope — volume, not a paper cutout
+    ctx.fillStyle = shade(col, 0.58);
+    ctx.beginPath();
+    ctx.moveTo(wBot / 2, 0); ctx.lineTo(wBot / 2 + DX, DY); ctx.lineTo(wTop / 2 + DX, -h + DY); ctx.lineTo(wTop / 2, -h); ctx.closePath();
+    ctx.fill(); ctx.stroke();
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.moveTo(-wBot / 2, 0); ctx.lineTo(-wTop / 2, -h); ctx.lineTo(wTop / 2, -h); ctx.lineTo(wBot / 2, 0); ctx.closePath();
@@ -589,6 +677,9 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
       ctx.strokeStyle = 'rgba(245,198,29,0.55)'; ctx.lineWidth = 1.1;
       ctx.beginPath(); ctx.moveTo(-36, -18); ctx.lineTo(0, -44); ctx.lineTo(36, -18); ctx.stroke();
       ctx.strokeStyle = INK; ctx.lineWidth = 2;
+      // the A-frame's shadow flank
+      ctx.fillStyle = shade(C, 0.68);
+      ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(36, -18); ctx.lineTo(17, -18); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = 'rgba(6,37,78,0.65)'; ctx.lineWidth = 1;
       for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 11, -16); ctx.lineTo(i * 7, -2); ctx.stroke(); }
       for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-24, -5 - i * 4); ctx.lineTo(24, -5 - i * 4); ctx.stroke(); }
@@ -612,8 +703,14 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
     }
     case 'pearl': {
       body(44, 16, '#e8f6fd');
+      // the dome's shaded twin behind it — a shell with a lit side and a
+      // shadow side, not a flat semicircle
+      ctx.fillStyle = shade(CREAM, 0.72);
+      ctx.beginPath(); ctx.arc(6, -13, 24, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = CREAM;
       ctx.beginPath(); ctx.arc(0, -16, 24, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(6,37,78,0.10)';
+      ctx.beginPath(); ctx.arc(0, -16, 24, Math.PI * 0.55, Math.PI * 0.98); ctx.lineTo(0, -16); ctx.closePath(); ctx.fill();
       ctx.fillStyle = GOLD;
       ctx.beginPath(); ctx.arc(0, -44, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = shade(C, 0.8);
@@ -658,8 +755,11 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
       break;
     }
     case 'salt': {
-      ctx.fillStyle = '#f4fbfe';
       for (const [dx, w, h] of [[-20, 30, 22], [4, 36, 28], [24, 24, 16]]) {
+        // shadow face on the pile's right flank
+        ctx.fillStyle = '#c3d9e8';
+        ctx.beginPath(); ctx.moveTo(dx, -h); ctx.lineTo(dx + w / 2, 0); ctx.lineTo(dx + w / 4, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f4fbfe';
         ctx.beginPath(); ctx.moveTo(dx - w / 2, 0); ctx.lineTo(dx, -h); ctx.lineTo(dx + w / 2, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(245,198,29,0.8)';
@@ -763,6 +863,15 @@ function drawPierAndBoat(ctx, sim, water, vt, mode) {
   ctx.fillRect(1002, pierY, 238, 15); ctx.strokeRect(1002, pierY, 238, 15);
   ctx.strokeStyle = '#5b4028'; ctx.lineWidth = 4;
   for (const dx of [1022, 1096, 1170, 1224]) { ctx.beginPath(); ctx.moveTo(dx, pierY + 13); ctx.lineTo(dx, pierY + 42); ctx.stroke(); }
+  // cargo waiting on the pier: crates, a barrel, a coil of rope
+  ctx.fillStyle = '#8a6b45'; ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
+  ctx.fillRect(1030, pierY - 13, 17, 13); ctx.strokeRect(1030, pierY - 13, 17, 13);
+  ctx.fillRect(1034, pierY - 24, 13, 11); ctx.strokeRect(1034, pierY - 24, 13, 11);
+  ctx.fillStyle = '#7d6242';
+  ctx.beginPath(); ctx.ellipse(1072, pierY - 7, 8, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#a08456'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(1206, pierY + 6, 9, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(1206, pierY + 6, 5, 0, Math.PI * 2); ctx.stroke();
   const inPort = mode === 'title' ? false : sim.boatIn;
   const bx = 1124, by = inPort ? pierY - 18 - water * 7 : pierY + 64;
   ctx.save();
