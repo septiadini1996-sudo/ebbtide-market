@@ -40,27 +40,39 @@ export function render(ctx, sim, opts = {}) {
   const vt = opts.visualT || 0;
   const water = mode === 'title' ? 0.10 : sim.water;
   const amp = Math.max(sim.amp, 0.001);
-  drawSky(ctx, mode);
+  drawSky(ctx, mode, vt);
   drawApron(ctx, sim, water, vt);
   // plots back-to-front
   const order = [...sim.plots].sort((a, b) => (a.row + a.col) - (b.row + b.col));
   for (const plot of order) drawPlot(ctx, sim, plot, water, vt, mode);
+  drawBunting(ctx, sim, vt);
   drawPierAndBoat(ctx, sim, water, vt, mode);
   if (mode === 'game') {
     drawCrowd(ctx, sim, water, vt);
     drawFloaters(ctx, opts.floaters || [], vt);
-    drawGrade(ctx);
+    drawGrade(ctx, vt);
     drawHUD(ctx, sim);
     drawEvidence(ctx, sim);
   } else {
-    drawGrade(ctx);
+    drawGrade(ctx, vt);
   }
 }
 
-function drawGrade(ctx) {
-  // the painter's last pass: a breath of warm light from the top of the
-  // frame and a gentle darkening toward the corners, so the flat vector
-  // shapes sit inside one lit scene instead of on a card
+function drawGrade(ctx, vt = 0) {
+  // cloud shadows drifting over the market — the world breathes; the board
+  // is a place under a sky, not objects on a card
+  for (let i = 0; i < 3; i++) {
+    const cx = ((hash2(i, 251) * 1500 + vt * (10 + i * 5)) % 1500) - 110;
+    const cy = 240 + hash2(i, 257) * 320;
+    const r = 190 + hash2(i, 263) * 150;
+    const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, r);
+    g.addColorStop(0, 'rgba(6,37,78,0.10)');
+    g.addColorStop(1, 'rgba(6,37,78,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // a breath of warm light from the top of the frame and a gentle
+  // darkening toward the corners
   const warm = ctx.createLinearGradient(0, 0, 0, 430);
   warm.addColorStop(0, 'rgba(247,215,116,0.07)');
   warm.addColorStop(1, 'rgba(247,215,116,0)');
@@ -71,7 +83,7 @@ function drawGrade(ctx) {
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
 
-function drawSky(ctx, mode) {
+function drawSky(ctx, mode, vt = 0) {
   const g = ctx.createLinearGradient(0, 0, 0, 430);
   if (mode === 'title') { g.addColorStop(0, '#2E8FE8'); g.addColorStop(0.78, '#9ADCFB'); g.addColorStop(1, '#f7d774'); }
   else { g.addColorStop(0, '#2E8FE8'); g.addColorStop(1, '#D9F2FB'); }
@@ -128,6 +140,17 @@ function drawSky(ctx, mode) {
     ctx.beginPath(); ctx.moveTo(1178 - len / 2 + (hash2(i, 181) - 0.5) * 14, sy); ctx.lineTo(1178 + len / 2 + (hash2(i, 191) - 0.5) * 14, sy); ctx.stroke();
   }
   ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+  // gulls — three quiet strokes of life in the upper sky
+  ctx.strokeStyle = 'rgba(6,37,78,0.55)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const gx = 180 + hash2(i, 211) * 620, gy = 66 + hash2(i, 223) * 90;
+    const s = 7 + hash2(i, 227) * 5, flap = Math.sin(vt * 2.2 + i * 2.4) * 2.2;
+    ctx.beginPath();
+    ctx.moveTo(gx - s, gy + flap); ctx.quadraticCurveTo(gx - s * 0.4, gy - 3.4, gx, gy);
+    ctx.quadraticCurveTo(gx + s * 0.4, gy - 3.4, gx + s, gy + flap);
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
 }
 
 function foamEdge(ctx, x1, y1, x2, y2, n, r, seed) {
@@ -294,6 +317,15 @@ function drawPlot(ctx, sim, plot, water, vt, mode) {
     foamEdge(ctx, x, y + TH / 2 + 1, x + TW / 2 - 3, y + 2, 5, 3.4, idx + 11);
     debris(ctx, idx, x, y, vt);
     if (plot.building) {
+      // the water worries at the drowned stall's feet: a breathing ripple
+      // ring around its base, so the building stands IN the flood
+      const ph = (vt * 0.4 + hash2(idx, 269)) % 1;
+      ctx.strokeStyle = 'rgba(255,243,214,0.75)'; ctx.lineWidth = 2;
+      ctx.globalAlpha = (1 - ph) * 0.55;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 8, 30 + ph * 30, (30 + ph * 30) * 0.30, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
       // floating crate beside a flooded stall
       const bob = Math.sin(vt * 2 + idx) * 2;
       ctx.fillStyle = '#8a6b45'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
@@ -554,6 +586,40 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
   }
 }
 
+const PENNANTS = ['#F5C61D', '#F97A1E', '#FFF3D6', '#12B5E5', '#E5484D'];
+function drawBunting(ctx, sim, vt) {
+  // festival pennant strings between neighbouring stall roofs — the market
+  // is dressed for the fair, not a row of objects on a board. Anchored to
+  // each stall's real platform height; sway comes from the visual clock.
+  const byKey = new Map(sim.plots.map((p) => [`${p.col},${p.row}`, p]));
+  for (const p of sim.plots) {
+    if (!p.building) continue;
+    const q = byKey.get(`${p.col + 1},${p.row}`);
+    if (!q || !q.building) continue;
+    const a = plotXY(p.col, p.row), b = plotXY(q.col, q.row);
+    const ay = a.y - [20, 50, 82][p.building.tier] - 52;
+    const by = b.y - [20, 50, 82][q.building.tier] - 52;
+    const idx = p.row * 6 + p.col;
+    const sag = 13 + hash2(idx, 233) * 6;
+    const sway = Math.sin(vt * 1.6 + idx) * 1.6;
+    const mx = (a.x + b.x) / 2, my = (ay + by) / 2 + sag + sway;
+    ctx.strokeStyle = 'rgba(6,37,78,0.65)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(a.x + 26, ay); ctx.quadraticCurveTo(mx, my, b.x - 26, by); ctx.stroke();
+    const n = 6;
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      const px = (1 - t) * (1 - t) * (a.x + 26) + 2 * (1 - t) * t * mx + t * t * (b.x - 26);
+      const py = (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * my + t * t * by;
+      const flutter = Math.sin(vt * 3 + idx * 2 + i * 1.3) * 1.3;
+      ctx.fillStyle = PENNANTS[Math.floor(hash2(idx, 239 + i) * PENNANTS.length)];
+      ctx.strokeStyle = 'rgba(6,37,78,0.55)'; ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(px - 5, py); ctx.lineTo(px + 5, py); ctx.lineTo(px + flutter, py + 11);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
+}
+
 function drawPierAndBoat(ctx, sim, water, vt, mode) {
   // pier off the right edge, joined to the island by a plank gangway; the
   // boat floats with the tide or rides at anchor off the pier
@@ -607,6 +673,9 @@ function drawPierAndBoat(ctx, sim, water, vt, mode) {
 
 const FIGURE_COLS = ['#E5484D', '#F5C61D', '#3FA46A', '#FFF3D6', '#F97A1E', '#7C5CD6', '#12B5E5', '#e8a2b4'];
 function figure(ctx, x, y, s, col, bob) {
+  // a soft contact shadow grounds every figure on the deck
+  ctx.fillStyle = 'rgba(6,37,78,0.20)';
+  ctx.beginPath(); ctx.ellipse(x, y + 2.5, 5.4 * s, 2 * s, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = col;
   ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
   ctx.beginPath();
