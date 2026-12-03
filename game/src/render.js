@@ -12,7 +12,7 @@ import { TIERS, TRADE_BY_ID, ELEV_HEIGHT } from './data.js';
 // instead, so the game never renders a hole.
 const SPRITE_TRADES = ['pearl', 'fish', 'crab', 'spice', 'cloth', 'tea', 'salt', 'lantern'];
 const SPRITES = {};
-for (const t of SPRITE_TRADES) {
+for (const t of [...SPRITE_TRADES, 'boat', 'lighthouse', 'cloud0', 'cloud1', 'cloud2', 'person0', 'person1', 'person2', 'person3', 'person4', 'person5']) {
   const img = new Image();
   img.src = `assets/${t}.png`;
   SPRITES[t] = img;
@@ -29,7 +29,7 @@ const SPRITE_SCALE = 0.92;
 // waits on this: resolves when every sprite has loaded (or errored), or
 // after 3 seconds — the vector fallback then draws instead of a hole.
 export function whenSpritesReady() {
-  const all = Promise.all(SPRITE_TRADES.map((t) => new Promise((res) => {
+  const all = Promise.all(Object.keys(SPRITES).map((t) => new Promise((res) => {
     const img = SPRITES[t];
     if (img.complete) res();
     else { img.onload = res; img.onerror = res; }
@@ -193,9 +193,16 @@ function drawGrade(ctx, vt = 0) {
   ctx.fillStyle = warm; ctx.fillRect(0, 0, W, 430);
   // the market sits in a pool of its own warm light at the frame's heart
   const heart = ctx.createRadialGradient(640, 372, 40, 640, 372, 430);
-  heart.addColorStop(0, 'rgba(255,205,96,0.11)');
+  heart.addColorStop(0, 'rgba(255,205,96,0.13)');
   heart.addColorStop(1, 'rgba(255,205,96,0)');
   ctx.fillStyle = heart; ctx.fillRect(0, 0, W, H);
+  // the dusk itself: low golden light raking in from the sun at the
+  // right horizon, warming every right-facing surface in the frame
+  const dusk = ctx.createRadialGradient(1120, 320, 30, 1120, 320, 640);
+  dusk.addColorStop(0, 'rgba(255,178,84,0.13)');
+  dusk.addColorStop(0.55, 'rgba(255,178,84,0.05)');
+  dusk.addColorStop(1, 'rgba(255,178,84,0)');
+  ctx.fillStyle = dusk; ctx.fillRect(0, 0, W, H);
   // the counter-shade: cold sea-blue breathing in from the lower left, so
   // the warm heart has something to fight — contrast is what reads as light
   const cold = ctx.createRadialGradient(120, 760, 60, 120, 760, 620);
@@ -262,6 +269,23 @@ function drawSky(ctx, mode, vt = 0) {
     ctx.moveTo(sx, 299); ctx.lineTo(sx, 299 - 17 * ss); ctx.lineTo(sx + 13 * ss, 299);
     ctx.closePath(); ctx.fill();
   }
+  // the low sun itself, off the right headland — the source of the
+  // golden hour that lights every roof and wave in the frame
+  const sun = ctx.createRadialGradient(1085, 300, 6, 1085, 300, 330);
+  sun.addColorStop(0, 'rgba(255,224,138,0.34)');
+  sun.addColorStop(0.35, 'rgba(247,215,116,0.14)');
+  sun.addColorStop(1, 'rgba(247,215,116,0)');
+  ctx.fillStyle = sun;
+  ctx.beginPath(); ctx.ellipse(1085, 300, 330, 120, 0, 0, Math.PI * 2); ctx.fill();
+  // the lighthouse islet, far left on the horizon — a painted sentinel
+  // with its lamp lit, riding its own rock in the open water
+  const lh = SPRITES.lighthouse;
+  if (lh && lh.complete && lh.naturalWidth) {
+    ctx.fillStyle = 'rgba(217,242,251,0.20)';
+    ctx.beginPath(); ctx.ellipse(118, 318, 86, 7, 0, 0, Math.PI * 2); ctx.fill();
+    const lw = 182, lhgt = lw * lh.naturalHeight / lh.naturalWidth;
+    ctx.drawImage(lh, 106 - lw / 2, 318 - lhgt, lw, lhgt);
+  }
   // moon, small and calm
   ctx.fillStyle = CREAM;
   ctx.beginPath(); ctx.arc(1178, 78, 17, 0, Math.PI * 2); ctx.fill();
@@ -279,6 +303,18 @@ function drawSky(ctx, mode, vt = 0) {
       g.addColorStop(1, 'rgba(255,251,238,0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.ellipse(ex, ey, len * 0.34, len * 0.075, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // painted cumulus overhead — real cloud volume with golden rims,
+  // riding above the soft vector puffs
+  const cloudSpots = [['cloud0', 300, 72, 330], ['cloud1', 700, 54, 392], ['cloud2', 1046, 78, 292]];
+  for (const [name, ccx, ccy, cw] of cloudSpots) {
+    const im = SPRITES[name];
+    if (im && im.complete && im.naturalWidth) {
+      const ch = cw * im.naturalHeight / im.naturalWidth;
+      ctx.globalAlpha = 0.96;
+      ctx.drawImage(im, ccx - cw / 2, ccy - ch / 2, cw, ch);
+      ctx.globalAlpha = 1;
     }
   }
   // open-sea light: long wave streaks below the horizon and a broken
@@ -373,6 +409,32 @@ function drawApron(ctx, sim, water, vt) {
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.ellipse(sx, sy, rx, rx * 0.36, 0, 0, Math.PI * 2); ctx.fill();
   }
+  // rolling open water around the island — broad wave shading and lit
+  // crests in the sea the island does not cover, so the ocean swells
+  // instead of lying flat
+  for (let i = 0; i < 30; i++) {
+    const side = hash2(i, 571) > 0.5;
+    const wx = side ? 972 + hash2(i, 577) * 268 : 24 + hash2(i, 577) * 262;
+    const wy = 462 + hash2(i, 587) * 300;
+    const wl = 44 + hash2(i, 593) * 74;
+    ctx.strokeStyle = i % 2 ? 'rgba(6,37,78,0.10)' : 'rgba(217,242,251,0.13)';
+    ctx.lineWidth = 3 + hash2(i, 599) * 3.4; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(wx, wy);
+    ctx.quadraticCurveTo(wx + wl * 0.5, wy - 5 - hash2(i, 601) * 5, wx + wl, wy);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 16; i++) {
+    const wx = 30 + hash2(i, 607) * 1200, wy = 692 + hash2(i, 613) * 84;
+    const wl = 40 + hash2(i, 617) * 66;
+    ctx.strokeStyle = i % 2 ? 'rgba(6,37,78,0.09)' : 'rgba(217,242,251,0.11)';
+    ctx.lineWidth = 3 + hash2(i, 619) * 3;
+    ctx.beginPath();
+    ctx.moveTo(wx, wy);
+    ctx.quadraticCurveTo(wx + wl * 0.5, wy - 5, wx + wl, wy);
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
   // tonal patchwork — the mudflat is ground that has lived, in broad
   // uneven washes of its own colour, never one flat fill
   for (let i = 0; i < 9; i++) {
@@ -1134,34 +1196,38 @@ function drawPierAndBoat(ctx, sim, water, vt, mode) {
   const inPort = mode === 'title' ? false : sim.boatIn;
   const bx = 1124, by = inPort ? pierY - 18 - water * 7 : pierY + 64;
   ctx.save();
-  ctx.translate(bx, by);
-  ctx.scale(1.28, 1.28);
+  ctx.translate(bx, by + Math.sin(vt * 1.3) * 1.6);
   if (!inPort) ctx.rotate(-0.045);
   if (inPort) { // wake
     ctx.strokeStyle = 'rgba(255,243,214,0.75)'; ctx.lineWidth = 2;
     for (let i = 0; i < 4; i++) {
-      ctx.beginPath(); ctx.arc(-58 - i * 14, 16 + Math.sin(vt * 2 + i) * 1.5, 9 + i * 7, 0.3, Math.PI - 0.6); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-84 - i * 16, 18 + Math.sin(vt * 2 + i) * 1.5, 10 + i * 8, 0.3, Math.PI - 0.6); ctx.stroke();
     }
     ctx.strokeStyle = 'rgba(255,243,214,0.5)';
-    ctx.beginPath(); ctx.moveTo(-64, 20); ctx.lineTo(-118, 30 + Math.sin(vt * 1.6) * 2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-60, 24); ctx.lineTo(-104, 38 + Math.cos(vt * 1.4) * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-88, 22); ctx.lineTo(-152, 33 + Math.sin(vt * 1.6) * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-84, 27); ctx.lineTo(-134, 42 + Math.cos(vt * 1.4) * 2); ctx.stroke();
   } else {
     // foam worrying at the hull where she rides
     ctx.strokeStyle = 'rgba(255,243,214,0.55)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(0, 22, 66, 7, 0, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 20, 94, 8, 0, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,243,214,0.35)';
-    ctx.beginPath(); ctx.ellipse(0, 25, 86, 9, 0, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 24, 116, 10, 0, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
   }
-  ctx.fillStyle = '#5b4028'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-62, 0); ctx.lineTo(58, 0); ctx.lineTo(42, 20); ctx.lineTo(-44, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = NAVY; ctx.fillRect(-62, -7, 120, 8); ctx.strokeRect(-62, -7, 120, 8);
-  ctx.strokeStyle = '#5b4028'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(4, -7); ctx.lineTo(4, -58); ctx.stroke();
-  ctx.fillStyle = CREAM; ctx.strokeStyle = INK; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(8, -56); ctx.lineTo(8, -12); ctx.lineTo(38, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#8a6b45';
-  for (const dx of [-38, -24]) { ctx.fillRect(dx, -16, 12, 9); ctx.strokeRect(dx, -16, 12, 9); }
+  // the painted boat herself — planked hull, cream sail, cargo aboard
+  const boat = SPRITES.boat;
+  if (boat && boat.complete && boat.naturalWidth) {
+    const bw = 198, bh = bw * boat.naturalHeight / boat.naturalWidth;
+    ctx.drawImage(boat, -bw / 2, 16 - bh * 0.86, bw, bh);
+  } else {
+    ctx.fillStyle = '#5b4028'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-62, 0); ctx.lineTo(58, 0); ctx.lineTo(42, 20); ctx.lineTo(-44, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = NAVY; ctx.fillRect(-62, -7, 120, 8); ctx.strokeRect(-62, -7, 120, 8);
+    ctx.strokeStyle = '#5b4028'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(4, -7); ctx.lineTo(4, -58); ctx.stroke();
+    ctx.fillStyle = CREAM; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(8, -56); ctx.lineTo(8, -12); ctx.lineTo(38, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
   ctx.restore();
   if (inPort) {
     ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center';
@@ -1171,11 +1237,20 @@ function drawPierAndBoat(ctx, sim, water, vt, mode) {
 }
 
 const FIGURE_COLS = ['#E5484D', '#F5C61D', '#3FA46A', '#FFF3D6', '#F97A1E', '#7C5CD6', '#12B5E5', '#e8a2b4'];
-function figure(ctx, x, y, s, col, bob) {
+const PERSON_HF = [1, 1, 0.98, 0.97, 0.7, 1.02];
+function figure(ctx, x, y, s, variant, bob) {
   // a soft contact shadow grounds every figure on the deck
   ctx.fillStyle = 'rgba(6,37,78,0.20)';
   ctx.beginPath(); ctx.ellipse(x, y + 2.5, 5.4 * s, 2 * s, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = col;
+  // painted market folk — six neighbours with faces, clothes and cargo
+  const img = SPRITES['person' + (variant % 6)];
+  if (img && img.complete && img.naturalWidth) {
+    const h = 26.5 * s * (PERSON_HF[variant % 6] || 1);
+    const w = h * img.naturalWidth / img.naturalHeight;
+    ctx.drawImage(img, x - w / 2, y - h + bob, w, h);
+    return;
+  }
+  ctx.fillStyle = FIGURE_COLS[variant % FIGURE_COLS.length];
   ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.ellipse(x, y - 7 * s + bob, 3.6 * s, 5.4 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -1195,22 +1270,7 @@ function drawCrowd(ctx, sim, water, vt) {
         const fx = x + (hash2(idx, i * 3 + 1) - 0.5) * 124;
         const fy = y + 16 + hash2(idx, i * 5 + 2) * 30;
         const bob = Math.sin(vt * 3 + i * 1.7 + idx) * 1.1;
-        figure(ctx, fx, fy, 1.35, FIGURE_COLS[Math.floor(hash2(idx, i + 40) * FIGURE_COLS.length)], bob);
-        // some shoppers carry the fair home with them: a small parcel or
-        // shopping bag swinging at the side, cream paper with a gold tie
-        if (i % 3 === 1) {
-          ctx.fillStyle = '#FFF3D6'; ctx.strokeStyle = 'rgba(6,37,78,0.75)'; ctx.lineWidth = 0.9;
-          ctx.fillRect(fx + 6.5, fy - 8 + bob, 6, 8); ctx.strokeRect(fx + 6.5, fy - 8 + bob, 6, 8);
-          ctx.strokeStyle = GOLD; ctx.lineWidth = 1.1;
-          ctx.beginPath(); ctx.moveTo(fx + 8, fy - 8 + bob); ctx.quadraticCurveTo(fx + 9.5, fy - 12 + bob, fx + 11, fy - 8 + bob); ctx.stroke();
-        }
-        // straw hats on some of the morning crowd — small gold crowns
-        // that catch the same dawn as the roofs
-        if (i % 4 === 0) {
-          ctx.fillStyle = '#e8c96a'; ctx.strokeStyle = 'rgba(6,37,78,0.7)'; ctx.lineWidth = 0.9;
-          ctx.beginPath(); ctx.ellipse(fx, fy - 22 + bob, 7.5, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.beginPath(); ctx.arc(fx, fy - 22 + bob, 3.6, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-        }
+        figure(ctx, fx, fy, 1.35, Math.floor(hash2(idx, i + 40) * 6), bob);
         // every fifth shopper carries a hand-lantern through the fair
         if (i % 5 === 2) {
           ctx.fillStyle = 'rgba(249,150,40,0.30)';
@@ -1233,7 +1293,7 @@ function drawCrowd(ctx, sim, water, vt) {
     }
     if (target) {
       const { x, y } = plotXY(target.col, target.row);
-      figure(ctx, x + 34, y + 24, 1.55, GOLD, Math.sin(vt * 4) * 1.4);
+      figure(ctx, x + 34, y + 24, 1.55, 2, Math.sin(vt * 4) * 1.4);
       ctx.fillStyle = '#8a6b45'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
       ctx.fillRect(x + 43, y + 6, 16, 12); ctx.strokeRect(x + 43, y + 6, 16, 12);
       // the rescued pile, stacked on the dry side
