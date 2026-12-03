@@ -51,11 +51,44 @@ export function render(ctx, sim, opts = {}) {
     drawCrowd(ctx, sim, water, vt);
     drawFloaters(ctx, opts.floaters || [], vt);
     drawGrade(ctx, vt);
+    drawForeground(ctx, vt);
     drawHUD(ctx, sim);
     drawEvidence(ctx, sim);
   } else {
     drawGrade(ctx, vt);
+    drawForeground(ctx, vt);
   }
+}
+
+function drawForeground(ctx, vt) {
+  // a lantern hanging into the top-left of the frame on its rope — a near
+  // layer between the viewer and the market, so the scene has depth to
+  // fall into instead of sitting flat on the card
+  const sway = Math.sin(vt * 0.9) * 4;
+  const lx = 118 + sway, ly = 96;
+  ctx.strokeStyle = 'rgba(6,37,78,0.85)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(112, -4); ctx.quadraticCurveTo(114, 44, lx, ly - 26); ctx.stroke();
+  const g = ctx.createRadialGradient(lx, ly, 4, lx, ly, 62);
+  g.addColorStop(0, 'rgba(249,122,30,0.30)');
+  g.addColorStop(1, 'rgba(249,122,30,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(lx, ly, 62, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = ORANGE; ctx.strokeStyle = INK; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.ellipse(lx, ly, 15, 19, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffd98a';
+  ctx.beginPath(); ctx.ellipse(lx, ly, 8.5, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = GOLD; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+  ctx.fillRect(lx - 8, ly - 24, 16, 6); ctx.strokeRect(lx - 8, ly - 24, 16, 6);
+  ctx.fillRect(lx - 6, ly + 18, 12, 5); ctx.strokeRect(lx - 6, ly + 18, 12, 5);
+  // light motes drifting in the dawn air over the market
+  for (let i = 0; i < 26; i++) {
+    const mx = 200 + hash2(i, 337) * 880, my = 170 + hash2(i, 347) * 380;
+    const tw = 0.5 + 0.5 * Math.sin(vt * 1.7 + i * 2.3);
+    ctx.globalAlpha = 0.10 + 0.30 * tw * hash2(i, 349);
+    ctx.fillStyle = '#ffe9a8';
+    ctx.beginPath(); ctx.arc(mx, my, 1 + hash2(i, 353) * 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 function drawGrade(ctx, vt = 0) {
