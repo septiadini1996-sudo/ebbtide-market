@@ -1,3 +1,25 @@
+/**
+ * EBBTIDE — entrypoint for "EBBTIDE: The Market the Sea Takes Back", our entry to the
+ * make.fun Best Tycoon Game competition. This file is the whole hand-in program: it does
+ * not contain the game itself, it delivers the game. The game lives beside it in game/ as
+ * plain static files (an index.html plus its ES modules, no library, no network), and the
+ * judged screenshots live in screenshots/, the first by name being the cover.
+ *
+ * What a run does, in order: it resolves the output directory (MAKEFUN_OUTPUT_DIR when set,
+ * /output otherwise), creates it, copies game/ and screenshots/ across verbatim, and then
+ * writes dossier.json — the summary the judge reads — into that same output directory.
+ * The dossier is produced by buildDossier from the vendored library in
+ * vendor/makefun-game.ts, called with the caps declared below; if the library refuses the
+ * entry, every refusal it would make is printed to stderr and the run exits non-zero, so a
+ * local run shows problems before a submission ever could.
+ *
+ * Determinism is a hard requirement for EBBTIDE, not a nicety: the game's simulation runs
+ * on a fixed seed, so the season the dossier describes is the same season on every run,
+ * and this program's own output is stable too — dossier.json comes out byte-identical
+ * across repeated runs over the same game/ and screenshots/ trees, which is what lets us
+ * diff two runs and know the entry has not drifted. Nothing here reads the clock, the
+ * network, or any random source; the bytes in are the bytes out.
+ */
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -22,6 +44,9 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+/** The competition this entry is handed in to; named once here so log lines can say it. */
+const COMPETITION_SLUG = 'best-tycoon-game-20261203-0400';
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
@@ -43,6 +68,7 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  console.log(`main.ts: ${COMPETITION_SLUG}: dossier.json written under ${out}`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
