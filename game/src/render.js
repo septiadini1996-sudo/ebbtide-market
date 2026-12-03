@@ -370,6 +370,17 @@ function drawPlot(ctx, sim, plot, water, vt, mode) {
   ctx.moveTo(x - 30 + s1, y + 4); ctx.lineTo(x - 4 + s1, y - 6);
   ctx.moveTo(x + 8 - s1, y + 10); ctx.lineTo(x + 30 - s1, y + 2);
   ctx.stroke();
+  // wet-sand glints: pinpoints of sky light caught in the mud grain
+  if (!flooded) {
+    ctx.fillStyle = 'rgba(255,246,220,0.55)';
+    for (let k = 0; k < 5; k++) {
+      ctx.globalAlpha = 0.05 + hash2(idx, 401 + k) * 0.10;
+      ctx.beginPath();
+      ctx.arc(x + (hash2(idx, 409 + k) - 0.5) * (TW - 60), y + (hash2(idx, 419 + k) - 0.5) * (TH - 30), 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
   // elevation pips
   for (let p = 0; p <= plot.elev; p++) {
     ctx.fillStyle = p === 0 ? 'rgba(6,37,78,0.55)' : GOLD;
@@ -502,6 +513,16 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
   diamond(ctx, x, py + 6, TW - 14, TH - 8); ctx.fill();
   ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
   diamond(ctx, x, py + 6, TW - 14, TH - 8); ctx.stroke();
+  // plank seams across the deck — worked timber, not a brown card
+  ctx.strokeStyle = 'rgba(6,37,78,0.20)'; ctx.lineWidth = 1;
+  for (let s = -1; s <= 1; s++) {
+    ctx.beginPath();
+    ctx.moveTo(x - 52 + s * 8, py + 6 + s * 9 - 4);
+    ctx.lineTo(x + 52 + s * 8, py + 6 + s * 9 - 16);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,243,214,0.13)';
+  ctx.beginPath(); ctx.moveTo(x - 58, py + 2); ctx.lineTo(x, py + 6 + (TH - 8) / 2 - 2); ctx.stroke();
   // soft shadow the structure throws on its own deck
   ctx.fillStyle = 'rgba(6,37,78,0.20)';
   ctx.beginPath(); ctx.ellipse(x, py + 12, 56, 12, 0, 0, Math.PI * 2); ctx.fill();
