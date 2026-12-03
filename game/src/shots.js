@@ -209,9 +209,9 @@ export function stageSeason(seed = 42) {
   sim.events.length = 0;
   const floaters = [];
   const dry = sim.plots.map((pl, i) => [pl, i]).filter(([pl]) => pl.building && !sim.plotFlooded(pl));
-  dry.slice(0, 5).forEach(([pl, i], k) => {
+  dry.slice(0, 7).forEach(([pl, i], k) => {
     const { x, y } = plotXY(pl.col, pl.row);
-    floaters.push({ kind: 'coin', x: x + 18, y: y - 118, t0: -0.25 - k * 0.18 });
+    floaters.push({ kind: 'coin', x: x + 18, y: y - 126, t0: -0.22 - k * 0.13 });
   });
   const wet = sim.plots.map((pl, i) => [pl, i]).find(([pl]) => pl.building && sim.plotFlooded(pl));
   if (wet) {
