@@ -71,6 +71,18 @@ function drawGrade(ctx, vt = 0) {
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
   }
+  // light shafts leaning in from the upper right — dawn through thin cloud
+  ctx.save();
+  ctx.translate(1080, -60); ctx.rotate(0.42);
+  for (let i = 0; i < 2; i++) {
+    const gx = -260 + i * 300;
+    const g = ctx.createLinearGradient(gx, 0, gx + 130, 0);
+    g.addColorStop(0, 'rgba(255,240,190,0)');
+    g.addColorStop(0.5, 'rgba(255,240,190,0.055)');
+    g.addColorStop(1, 'rgba(255,240,190,0)');
+    ctx.fillStyle = g; ctx.fillRect(gx, 0, 130, 900);
+  }
+  ctx.restore();
   // a breath of warm light from the top of the frame and a gentle
   // darkening toward the corners
   const warm = ctx.createLinearGradient(0, 0, 0, 430);
@@ -93,6 +105,14 @@ function drawSky(ctx, mode, vt = 0) {
   if (mode === 'title') { sea.addColorStop(0, '#3d9bd6'); sea.addColorStop(0.25, '#2E8FE8'); sea.addColorStop(1, '#0d4d80'); }
   else { sea.addColorStop(0, '#57b6ec'); sea.addColorStop(0.3, '#2E8FE8'); sea.addColorStop(1, '#10619e'); }
   ctx.fillStyle = sea; ctx.fillRect(0, 300, W, H - 300);
+  // golden-hour breath on the horizon — a wide, soft band of dawn gold
+  // where sky meets sea, the light the whole scene is lit by
+  const hg = ctx.createRadialGradient(640, 302, 30, 640, 302, 720);
+  hg.addColorStop(0, 'rgba(247,215,116,0.20)');
+  hg.addColorStop(0.6, 'rgba(247,215,116,0.07)');
+  hg.addColorStop(1, 'rgba(247,215,116,0)');
+  ctx.fillStyle = hg;
+  ctx.beginPath(); ctx.ellipse(640, 302, 720, 130, 0, 0, Math.PI * 2); ctx.fill();
   // calm distant hills — the background stays quiet on purpose
   ctx.fillStyle = 'rgba(1,85,144,0.35)';
   ctx.beginPath();
@@ -140,6 +160,15 @@ function drawSky(ctx, mode, vt = 0) {
     ctx.beginPath(); ctx.moveTo(1178 - len / 2 + (hash2(i, 181) - 0.5) * 14, sy); ctx.lineTo(1178 + len / 2 + (hash2(i, 191) - 0.5) * 14, sy); ctx.stroke();
   }
   ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+  // sparkle field: tiny sun-glints scattered on the open water
+  ctx.fillStyle = 'rgba(255,246,220,0.9)';
+  for (let i = 0; i < 42; i++) {
+    const sx = 20 + hash2(i, 283) * 1240, sy = 452 + hash2(i, 293) * 320;
+    const tw = 0.5 + hash2(i, 307) * 0.5;
+    ctx.globalAlpha = 0.10 + hash2(i, 311) * 0.30 * tw;
+    ctx.beginPath(); ctx.ellipse(sx, sy, 2.6 + hash2(i, 313) * 3.4, 0.9, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
   // gulls — three quiet strokes of life in the upper sky
   ctx.strokeStyle = 'rgba(6,37,78,0.55)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
   for (let i = 0; i < 3; i++) {
@@ -421,15 +450,21 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
   ctx.fillStyle = 'rgba(6,37,78,0.20)';
   ctx.beginPath(); ctx.ellipse(x, py + 12, 56, 12, 0, 0, Math.PI * 2); ctx.fill();
   if (b.trade === 'lantern') {
-    // warm light pooled around the lantern shop — the hero tower blooms
+    // warm light pooled around the lantern shop — the hero tower blooms,
+    // with a tight bright core inside the wide halo
     const hero = tier === 2;
-    const r = hero ? 122 : (mode === 'title' ? 92 : 74);
-    const a = hero ? 0.20 : (mode === 'title' ? 0.16 : 0.12);
+    const r = hero ? 148 : (mode === 'title' ? 108 : 86);
+    const a = hero ? 0.26 : (mode === 'title' ? 0.20 : 0.15);
     const g = ctx.createRadialGradient(x, py - 26, 4, x, py - 26, r);
     g.addColorStop(0, `rgba(249,122,30,${a})`);
     g.addColorStop(1, 'rgba(249,122,30,0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, py - 26, r, 0, Math.PI * 2); ctx.fill();
+    const core = ctx.createRadialGradient(x, py - 30, 2, x, py - 30, r * 0.38);
+    core.addColorStop(0, 'rgba(255,214,120,0.34)');
+    core.addColorStop(1, 'rgba(255,214,120,0)');
+    ctx.fillStyle = core;
+    ctx.beginPath(); ctx.arc(x, py - 30, r * 0.38, 0, Math.PI * 2); ctx.fill();
   }
   const top = py - 2;                  // structure base line
   ctx.save();
