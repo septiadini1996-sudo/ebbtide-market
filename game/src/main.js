@@ -2,7 +2,7 @@
 // ?shot= staging hook. The sim decides, the renderer draws, the UI panels —
 // this file only wires them together.
 import { Sim } from './sim.js';
-import { render, plotXY, W, H, TW, TH } from './render.js';
+import { render, plotXY, W, H, TW, TH, whenSpritesReady } from './render.js';
 import { UI } from './ui.js';
 import { stageSeason, stageTitle, seedBestSeasons } from './shots.js';
 
@@ -211,8 +211,12 @@ if (shot) {
     if (n === 3) ui.showScreen('ledger');
     if (n === 4) ui.showScreen('almanac');
   }
-  render(ctx, sim, { mode: n === 2 ? 'title' : 'game', visualT: 0, floaters: shotFloaters || [] });
-  window.__shotReady = true;
+  // the one staged frame waits for the painted sprites — otherwise it
+  // would catch them mid-load and fall back to the vector stalls
+  whenSpritesReady().then(() => {
+    render(ctx, sim, { mode: n === 2 ? 'title' : 'game', visualT: 0, floaters: shotFloaters || [] });
+    window.__shotReady = true;
+  });
 } else {
   fit();
   setSim(stageTitle(seedParam));

@@ -5,6 +5,38 @@
 // and sheen come from a fixed hash, so a staged frame is always the same.
 import { TIERS, TRADE_BY_ID, ELEV_HEIGHT } from './data.js';
 
+// Painted subjects (level-9 push, 4 Dec): the eight stalls are painted
+// sprites now, keyed to transparency and drawn in place of the vector
+// structures. The board, water, crowd, HUD and code effects stay
+// procedural; if a sprite has not loaded yet, the vector stall draws
+// instead, so the game never renders a hole.
+const SPRITE_TRADES = ['pearl', 'fish', 'crab', 'spice', 'cloth', 'tea', 'salt', 'lantern'];
+const SPRITES = {};
+for (const t of SPRITE_TRADES) {
+  const img = new Image();
+  img.src = `assets/${t}.png`;
+  SPRITES[t] = img;
+}
+// target display height per trade (canvas px, tier 0), tuned so a stall
+// fills its plot without swallowing its neighbours
+const SPRITE_H = { pearl: 150, fish: 132, crab: 106, spice: 122, tea: 114, cloth: 116, salt: 92, lantern: 122 };
+const SPRITE_TIER = [1, 1.08, 1.16];
+// gate tune (v5.10): 0.92 — the painted stalls overlap the row ahead less,
+// so each stall stays readable instead of the dense middle turning to mush
+const SPRITE_SCALE = 0.92;
+
+// The staged screenshots render exactly one frame at boot, so the boot
+// waits on this: resolves when every sprite has loaded (or errored), or
+// after 3 seconds — the vector fallback then draws instead of a hole.
+export function whenSpritesReady() {
+  const all = Promise.all(SPRITE_TRADES.map((t) => new Promise((res) => {
+    const img = SPRITES[t];
+    if (img.complete) res();
+    else { img.onload = res; img.onerror = res; }
+  })));
+  return Promise.race([all, new Promise((res) => setTimeout(res, 3000))]);
+}
+
 export const W = 1280, H = 800;
 export const TW = 168, TH = 84;       // iso tile size
 const OX = 556, OY = 208;             // grid origin (top corner of plot 0,0)
@@ -655,6 +687,35 @@ function drawDeckProps(ctx, plot, x, py) {
   }
 }
 
+function drawSpriteFX(ctx, trade, bx, by, bw, bh, vt) {
+  // lamp light: the lantern shop's string of lamps breathes warm light
+  // onto the stall around it, on top of the painted glow
+  if (trade === 'lantern') {
+    const g = ctx.createRadialGradient(bx + bw * 0.5, by + bh * 0.44, 2, bx + bw * 0.5, by + bh * 0.44, bw * 0.46);
+    g.addColorStop(0, 'rgba(249,122,30,0.22)');
+    g.addColorStop(1, 'rgba(249,122,30,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(bx + bw * 0.5, by + bh * 0.44, bw * 0.46, 0, Math.PI * 2); ctx.fill();
+  }
+  // chimney smoke: soft grey puffs that rise, swell and fade, breathing
+  // on the visual clock — the still frames catch them mid-rise
+  const smokeAt = trade === 'tea' ? [0.72, 0.13] : trade === 'spice' ? [0.78, 0.05] : null;
+  if (smokeAt) {
+    const cx = bx + bw * smokeAt[0], cy = by + bh * smokeAt[1];
+    for (let k = 0; k < 5; k++) {
+      const ph = (vt * 0.10 + k / 5) % 1;
+      const px = cx + Math.sin(vt * 0.8 + k * 2.2) * 3 + ph * 12;
+      const py = cy - ph * 46;
+      const r = 4 + ph * 12;
+      const g = ctx.createRadialGradient(px, py, 1, px, py, r);
+      g.addColorStop(0, `rgba(230,235,240,${(0.34 * (1 - ph)).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(230,235,240,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
 function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
   const b = plot.building;
   const trade = TRADE_BY_ID[b.trade];
@@ -705,6 +766,17 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
     ctx.beginPath(); ctx.arc(x, py - 30, r * 0.38, 0, Math.PI * 2); ctx.fill();
   }
   const top = py - 2;                  // structure base line
+  const spr = SPRITES[b.trade];
+  const spriteReady = spr && spr.complete && spr.naturalWidth > 0;
+  if (spriteReady) {
+    // the painted stall, feet on its deck — the sprite carries its own
+    // clutter, so no vector props or crates are drawn over it
+    const th2 = SPRITE_H[b.trade] * SPRITE_TIER[tier] * SPRITE_SCALE;
+    const tw2 = th2 * (spr.naturalWidth / spr.naturalHeight);
+    const bx = x - tw2 / 2, by = top + 8 - th2;
+    ctx.drawImage(spr, bx, by, tw2, th2);
+    drawSpriteFX(ctx, b.trade, bx, by, tw2, th2, vt);
+  } else {
   ctx.save();
   ctx.translate(x, top);
   ctx.scale(1.56, 1.56);
@@ -897,9 +969,10 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
     ctx.textBaseline = 'alphabetic';
   }
   ctx.restore();
-  drawDeckProps(ctx, plot, x, py);
+  } // end vector fallback — painted stalls skip props and crates
+  if (!spriteReady) drawDeckProps(ctx, plot, x, py);
   // stock crates on the platform edge
-  if (b.stock > 0) {
+  if (!spriteReady && b.stock > 0) {
     const n = Math.min(4, 1 + Math.floor(b.stock / 12));
     ctx.fillStyle = '#8a6b45'; ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
     for (let i = 0; i < n; i++) { ctx.fillRect(x - 56 + i * 12, py - 5, 11, 9); ctx.strokeRect(x - 56 + i * 12, py - 5, 11, 9); }
