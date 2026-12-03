@@ -494,12 +494,19 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
     ctx.beginPath();
     ctx.moveTo(-wBot / 2, 0); ctx.lineTo(-wTop / 2, -h); ctx.lineTo(wTop / 2, -h); ctx.lineTo(wBot / 2, 0); ctx.closePath();
     ctx.fill(); lightWash(-wBot / 2, -h, wBot, h); ctx.stroke();
+    // a thread of gold along the ridge — the trim of a prosperous stall
+    ctx.strokeStyle = 'rgba(245,198,29,0.75)'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(-wTop / 2, -h); ctx.lineTo(wTop / 2, -h); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 2;
   };
   switch (b.trade) {
     case 'fish': {
       body(56, 20, '#9ADCFB');
       ctx.fillStyle = shade(C, 0.85);
       ctx.beginPath(); ctx.moveTo(-36, -18); ctx.lineTo(0, -44); ctx.lineTo(36, -18); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(245,198,29,0.55)'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-36, -18); ctx.lineTo(0, -44); ctx.lineTo(36, -18); ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = 2;
       ctx.strokeStyle = 'rgba(6,37,78,0.65)'; ctx.lineWidth = 1;
       for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 11, -16); ctx.lineTo(i * 7, -2); ctx.stroke(); }
       for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-24, -5 - i * 4); ctx.lineTo(24, -5 - i * 4); ctx.stroke(); }
@@ -599,6 +606,13 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
       }
       break;
     }
+  }
+  // lamplit windows on the walled stalls — the market is awake and warm
+  if (['fish', 'cloth', 'tea', 'lantern'].includes(b.trade)) {
+    ctx.fillStyle = 'rgba(255,205,96,0.26)';
+    for (const wx of [-13, 9]) { ctx.beginPath(); ctx.arc(wx + 2.5, -10, 6.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#ffd98a'; ctx.strokeStyle = 'rgba(6,37,78,0.7)'; ctx.lineWidth = 1;
+    for (const wx of [-13, 9]) { ctx.fillRect(wx, -13.5, 5, 7); ctx.strokeRect(wx, -13.5, 5, 7); }
   }
   ctx.restore();
   drawDeckProps(ctx, plot, x, py);
