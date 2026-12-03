@@ -49,9 +49,26 @@ export function render(ctx, sim, opts = {}) {
   if (mode === 'game') {
     drawCrowd(ctx, sim, water, vt);
     drawFloaters(ctx, opts.floaters || [], vt);
+    drawGrade(ctx);
     drawHUD(ctx, sim);
     drawEvidence(ctx, sim);
+  } else {
+    drawGrade(ctx);
   }
+}
+
+function drawGrade(ctx) {
+  // the painter's last pass: a breath of warm light from the top of the
+  // frame and a gentle darkening toward the corners, so the flat vector
+  // shapes sit inside one lit scene instead of on a card
+  const warm = ctx.createLinearGradient(0, 0, 0, 430);
+  warm.addColorStop(0, 'rgba(247,215,116,0.07)');
+  warm.addColorStop(1, 'rgba(247,215,116,0)');
+  ctx.fillStyle = warm; ctx.fillRect(0, 0, W, 430);
+  const v = ctx.createRadialGradient(640, 320, 340, 640, 320, 940);
+  v.addColorStop(0, 'rgba(6,37,78,0)');
+  v.addColorStop(1, 'rgba(6,37,78,0.17)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
 
 function drawSky(ctx, mode) {
@@ -77,6 +94,40 @@ function drawSky(ctx, mode) {
   ctx.beginPath(); ctx.arc(1178, 78, 17, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(245,198,29,0.22)';
   ctx.beginPath(); ctx.arc(1178, 78, 27, 0, Math.PI * 2); ctx.fill();
+  // soft dawn clouds — long, low, quiet; they dress the sky without ever
+  // competing with the market below (hash-placed, identical every frame)
+  for (let i = 0; i < 4; i++) {
+    const cx = 140 + hash2(i, 131) * 820, cy = 52 + hash2(i, 137) * 108;
+    const len = 120 + hash2(i, 139) * 150;
+    for (let k = 0; k < 3; k++) {
+      const ex = cx + (k - 1) * len * 0.30, ey = cy + (hash2(i, 140 + k) - 0.5) * 9;
+      const g = ctx.createRadialGradient(ex, ey, 2, ex, ey, len * 0.34);
+      g.addColorStop(0, 'rgba(255,251,238,0.20)');
+      g.addColorStop(1, 'rgba(255,251,238,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(ex, ey, len * 0.34, len * 0.075, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // open-sea light: long wave streaks below the horizon and a broken
+  // shimmer column under the moon — drawn under the island, so only the
+  // visible water carries them
+  ctx.strokeStyle = 'rgba(217,242,251,0.30)'; ctx.lineCap = 'round';
+  for (let i = 0; i < 30; i++) {
+    const sx = 30 + hash2(i, 149) * 1220, sy = 448 + hash2(i, 151) * 330;
+    const len = 22 + hash2(i, 157) * 56;
+    ctx.globalAlpha = 0.05 + hash2(i, 163) * 0.13;
+    ctx.lineWidth = 2 + hash2(i, 167) * 1.6;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + len, sy - len * 0.06); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < 6; i++) {
+    const sy = 442 + i * 11 + hash2(i, 173) * 5;
+    const len = 16 + hash2(i, 179) * 30;
+    ctx.globalAlpha = 0.16 - i * 0.018;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(1178 - len / 2 + (hash2(i, 181) - 0.5) * 14, sy); ctx.lineTo(1178 + len / 2 + (hash2(i, 191) - 0.5) * 14, sy); ctx.stroke();
+  }
+  ctx.globalAlpha = 1; ctx.lineCap = 'butt';
 }
 
 function foamEdge(ctx, x1, y1, x2, y2, n, r, seed) {
@@ -354,17 +405,28 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
   ctx.scale(1.56, 1.56);
   ctx.lineWidth = 2; ctx.strokeStyle = INK;
   const C = trade.hue;
+  // one light for every structure: warm from the upper left, shade falling
+  // to the lower right — clipped into each shape so flat fills gain a face
+  const lightWash = (x0, y0, w, h) => {
+    ctx.save(); ctx.clip();
+    const g = ctx.createLinearGradient(x0, y0, x0 + w, y0 + h);
+    g.addColorStop(0, 'rgba(255,246,220,0.14)');
+    g.addColorStop(0.55, 'rgba(255,246,220,0)');
+    g.addColorStop(1, 'rgba(6,37,78,0.16)');
+    ctx.fillStyle = g; ctx.fillRect(x0, y0, w, h);
+    ctx.restore();
+  };
   const body = (w, h, col) => {
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.moveTo(-w / 2, 0); ctx.lineTo(-w / 2, -h); ctx.lineTo(w / 2, -h); ctx.lineTo(w / 2, 0); ctx.closePath();
-    ctx.fill(); ctx.stroke();
+    ctx.fill(); lightWash(-w / 2, -h, w, h); ctx.stroke();
   };
   const roofTrap = (wTop, wBot, h, col) => {
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.moveTo(-wBot / 2, 0); ctx.lineTo(-wTop / 2, -h); ctx.lineTo(wTop / 2, -h); ctx.lineTo(wBot / 2, 0); ctx.closePath();
-    ctx.fill(); ctx.stroke();
+    ctx.fill(); lightWash(-wBot / 2, -h, wBot, h); ctx.stroke();
   };
   switch (b.trade) {
     case 'fish': {
