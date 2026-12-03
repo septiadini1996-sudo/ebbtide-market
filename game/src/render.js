@@ -130,8 +130,8 @@ function drawGrade(ctx, vt = 0) {
 
 function drawSky(ctx, mode, vt = 0) {
   const g = ctx.createLinearGradient(0, 0, 0, 430);
-  if (mode === 'title') { g.addColorStop(0, '#2E8FE8'); g.addColorStop(0.78, '#9ADCFB'); g.addColorStop(1, '#f7d774'); }
-  else { g.addColorStop(0, '#2E8FE8'); g.addColorStop(1, '#D9F2FB'); }
+  if (mode === 'title') { g.addColorStop(0, '#1d6fc4'); g.addColorStop(0.55, '#2E8FE8'); g.addColorStop(0.78, '#9ADCFB'); g.addColorStop(1, '#f7d774'); }
+  else { g.addColorStop(0, '#1d6fc4'); g.addColorStop(0.45, '#2E8FE8'); g.addColorStop(1, '#D9F2FB'); }
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, 432);
   // the sea the flat sits in: everything under the horizon is water
   const sea = ctx.createLinearGradient(0, 300, 0, H);
@@ -154,6 +154,13 @@ function drawSky(ctx, mode, vt = 0) {
   ctx.lineTo(W, 430); ctx.lineTo(0, 430); ctx.closePath(); ctx.fill();
   ctx.fillStyle = 'rgba(217,242,251,0.5)';
   ctx.fillRect(0, 300, W, 3);
+  // two distant sails on the horizon — the world continues past the frame
+  ctx.fillStyle = 'rgba(255,243,214,0.55)';
+  for (const [sx, ss] of [[286, 1], [992, 0.7]]) {
+    ctx.beginPath();
+    ctx.moveTo(sx, 299); ctx.lineTo(sx, 299 - 17 * ss); ctx.lineTo(sx + 13 * ss, 299);
+    ctx.closePath(); ctx.fill();
+  }
   // moon, small and calm
   ctx.fillStyle = CREAM;
   ctx.beginPath(); ctx.arc(1178, 78, 17, 0, Math.PI * 2); ctx.fill();
@@ -267,6 +274,22 @@ function drawApron(ctx, sim, water, vt) {
     ctx.beginPath(); ctx.ellipse(cx, cy + 26, rx0, rx0 * 0.485, 0, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke();
   }
   ctx.globalAlpha = 1;
+  // the market's lantern light, spilled on the sea in front of the island:
+  // a warm pool with broken reflection dashes — the water remembers the fair
+  const rg = ctx.createRadialGradient(756, 692, 8, 756, 692, 200);
+  rg.addColorStop(0, 'rgba(249,150,40,0.13)');
+  rg.addColorStop(1, 'rgba(249,150,40,0)');
+  ctx.fillStyle = rg;
+  ctx.beginPath(); ctx.ellipse(756, 692, 200, 36, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,205,96,0.8)'; ctx.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {
+    const sx = 620 + hash2(i, 367) * 270, sy = 672 + hash2(i, 373) * 44;
+    const len = 10 + hash2(i, 379) * 26;
+    ctx.globalAlpha = 0.05 + hash2(i, 383) * 0.16;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + len, sy); ctx.stroke();
+  }
+  ctx.globalAlpha = 1; ctx.lineCap = 'butt';
 }
 
 function debris(ctx, idx, x, y, vt) {
@@ -357,7 +380,7 @@ function drawPlot(ctx, sim, plot, water, vt, mode) {
     // translucent water sheet: the drowned mud and boardwalk rim show
     // through at the edges, so the plot reads as flooded ground, not a tile
     const g = ctx.createLinearGradient(x, y - TH / 2, x, y + TH / 2);
-    g.addColorStop(0, 'rgba(46,143,232,0.76)'); g.addColorStop(1, 'rgba(18,181,229,0.88)');
+    g.addColorStop(0, 'rgba(46,143,232,0.72)'); g.addColorStop(1, 'rgba(11,95,165,0.93)');
     ctx.fillStyle = g;
     diamond(ctx, x, y + 2, TW - 2, TH - 1); ctx.fill();
     // ripple rings spreading on the sheet
@@ -779,6 +802,13 @@ function drawCrowd(ctx, sim, water, vt) {
         const fy = y + 16 + hash2(idx, i * 5 + 2) * 30;
         const bob = Math.sin(vt * 3 + i * 1.7 + idx) * 1.1;
         figure(ctx, fx, fy, 1.35, FIGURE_COLS[Math.floor(hash2(idx, i + 40) * FIGURE_COLS.length)], bob);
+        // every fifth shopper carries a hand-lantern through the fair
+        if (i % 5 === 2) {
+          ctx.fillStyle = 'rgba(249,150,40,0.30)';
+          ctx.beginPath(); ctx.arc(fx + 6, fy - 9 + bob, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffd98a'; ctx.strokeStyle = 'rgba(6,37,78,0.7)'; ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.arc(fx + 6, fy - 9 + bob, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
       }
     }
   }
