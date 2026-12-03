@@ -120,7 +120,9 @@ const SCHEDULE = [
   { day: 12, run: (sim) => sim.hire('fisher') },
   { day: 13, run: (sim) => sim.build(4, 'salt', 2) },
   { day: 13, run: (sim) => sim.build(17, 'lantern', 1) },
-  { day: 14, run: (sim) => !sim.plots[18].building || sim.sellBuilding(18) },
+  // The wreck is NOT sold: the pearl kiosk stays on its low plot, restocked
+  // light by the boat loop, and the day-17 cover catches it standing in the
+  // flood it was warned about — the lesson, still standing in the water.
   { day: 14, run: (sim) => sim.build(22, 'crab', 1) },
   { day: 15, run: (sim) => sim.build(11, 'cloth', 2) },
   { day: 15, run: (sim) => sim.hire('cook') },
@@ -230,6 +232,10 @@ export function stageTitle(seed = 42) {
     [8, 'spice', 1], [3, 'pearl', 1], [6, 'fish', 0], [16, 'cloth', 1],
     [10, 'crab', 1], [13, 'spice', 0], [9, 'tea', 1], [4, 'salt', 2],
     [17, 'lantern', 1], [22, 'crab', 1],
+    // v3: the front rows join the panorama — the market fills the board
+    // behind the title instead of thinning into empty mud.
+    [18, 'pearl', 0], [19, 'crab', 0], [20, 'spice', 0], [12, 'fish', 0],
+    [21, 'salt', 1], [23, 'pearl', 1],
   ];
   for (const [i, trade, tier] of plan) {
     if (sim.build(i, trade, tier)) {
@@ -237,7 +243,7 @@ export function stageTitle(seed = 42) {
       sim.plots[i].building.stock = Math.floor(t.capacity * 0.7);
     }
   }
-  sim.hire('porter'); sim.hire('hawker');
+  sim.hire('porter'); sim.hire('hawker'); sim.hire('cook');
   sim.cycleT = 2; // just after low water
   return sim;
 }
