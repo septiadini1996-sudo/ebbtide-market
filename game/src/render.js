@@ -77,6 +77,7 @@ export function render(ctx, sim, opts = {}) {
   // plots back-to-front
   const order = [...sim.plots].sort((a, b) => (a.row + a.col) - (b.row + b.col));
   for (const plot of order) drawPlot(ctx, sim, plot, water, vt, mode);
+  if (mode === 'game') drawTideContours(ctx, sim);
   drawDepthHaze(ctx);
   drawBunting(ctx, sim, vt);
   drawPierAndBoat(ctx, sim, water, vt, mode);
@@ -85,6 +86,7 @@ export function render(ctx, sim, opts = {}) {
     drawFloaters(ctx, opts.floaters || [], vt);
     drawGrade(ctx, vt);
     drawForeground(ctx, vt);
+    drawVictimCallout(ctx, sim, water);
     drawHUD(ctx, sim);
     drawEvidence(ctx, sim);
   } else {
@@ -186,14 +188,20 @@ function drawGrade(ctx, vt = 0) {
   // a breath of warm light from the top of the frame and a gentle
   // darkening toward the corners
   const warm = ctx.createLinearGradient(0, 0, 0, 430);
-  warm.addColorStop(0, 'rgba(247,215,116,0.07)');
+  warm.addColorStop(0, 'rgba(247,215,116,0.10)');
   warm.addColorStop(1, 'rgba(247,215,116,0)');
   ctx.fillStyle = warm; ctx.fillRect(0, 0, W, 430);
   // the market sits in a pool of its own warm light at the frame's heart
   const heart = ctx.createRadialGradient(640, 372, 40, 640, 372, 430);
-  heart.addColorStop(0, 'rgba(255,205,96,0.075)');
+  heart.addColorStop(0, 'rgba(255,205,96,0.11)');
   heart.addColorStop(1, 'rgba(255,205,96,0)');
   ctx.fillStyle = heart; ctx.fillRect(0, 0, W, H);
+  // the counter-shade: cold sea-blue breathing in from the lower left, so
+  // the warm heart has something to fight — contrast is what reads as light
+  const cold = ctx.createRadialGradient(120, 760, 60, 120, 760, 620);
+  cold.addColorStop(0, 'rgba(18,90,180,0.10)');
+  cold.addColorStop(1, 'rgba(18,90,180,0)');
+  ctx.fillStyle = cold; ctx.fillRect(0, 0, W, H);
   const v = ctx.createRadialGradient(640, 320, 340, 640, 320, 940);
   v.addColorStop(0, 'rgba(6,37,78,0)');
   v.addColorStop(1, 'rgba(6,37,78,0.185)');
@@ -455,6 +463,84 @@ function debris(ctx, idx, x, y, vt) {
     }
     ctx.restore();
   }
+}
+
+function drawTideContours(ctx, sim) {
+  // the tide system drawn ON the board, the way a surveyor would chalk it:
+  // dashed lines where the ground steps up, labelled with the height a
+  // stall must beat — the front-left floods first because the ground says so
+  const at = new Map(sim.plots.map((p) => [`${p.col},${p.row}`, p]));
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,243,214,0.55)';
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([6, 5]);
+  const labelAt = {};
+  const edge = (x1, y1, x2, y2, hi) => {
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    if (!labelAt[hi]) labelAt[hi] = [(x1 + x2) / 2, (y1 + y2) / 2];
+  };
+  for (const p of sim.plots) {
+    const { x, y } = plotXY(p.col, p.row);
+    const r = at.get(`${p.col + 1},${p.row}`);
+    if (r && r.elev > p.elev) edge(x + TW / 2, y, x, y + TH / 2, r.elev);
+    const d = at.get(`${p.col},${p.row + 1}`);
+    if (d && d.elev > p.elev) edge(x - TW / 2, y, x, y + TH / 2, d.elev);
+  }
+  ctx.setLineDash([]);
+  ctx.font = '700 10px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (const hi of [1, 2]) {
+    const pt = labelAt[hi];
+    if (!pt) continue;
+    const txt = hi === 1 ? 'TIDE LINE · GROUND 0.45' : 'HIGH GROUND · 0.90';
+    const w = ctx.measureText(txt).width + 12;
+    ctx.fillStyle = 'rgba(6,37,78,0.82)';
+    ctx.beginPath(); ctx.roundRect(pt[0] - w / 2, pt[1] - 24, w, 15, 4); ctx.fill();
+    ctx.fillStyle = '#FFF3D6';
+    ctx.fillText(txt, pt[0], pt[1] - 13);
+  }
+  ctx.restore();
+}
+
+function drawVictimCallout(ctx, sim, water) {
+  // the frame's one story, told in a box: the front-most flooded stall,
+  // what the water is doing to it, and the move that saves it — the same
+  // storytelling slot EMBERFLOE's "TOO THIN" warning fills
+  let victim = null;
+  for (const p of sim.plots) {
+    if (p.building && water > sim.threshold(p)) {
+      if (!victim || (p.row + p.col) > (victim.row + victim.col)) victim = p;
+    }
+  }
+  if (!victim) return;
+  const b = victim.building;
+  const trade = TRADE_BY_ID[b.trade];
+  const { x, y } = plotXY(victim.col, victim.row);
+  const lines = [
+    `${trade.name} — FLOODED`,
+    `WATER OVER ITS ${TIERS[b.tier].name}`,
+    'RAISE IT BEFORE THE KING TIDE',
+  ];
+  ctx.save();
+  ctx.font = '800 12px system-ui, sans-serif';
+  const w = Math.max(...lines.map((s) => ctx.measureText(s).width)) + 22;
+  const cx0 = 54, cy0 = 196, h = 62;
+  ctx.strokeStyle = 'rgba(245,198,29,0.75)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(cx0 + w, cy0 + h - 8); ctx.lineTo(x - 30, y - 96); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x - 30, y - 96, 3, 0, Math.PI * 2); ctx.fillStyle = '#F5C61D'; ctx.fill();
+  ctx.fillStyle = 'rgba(6,37,78,0.93)';
+  ctx.beginPath(); ctx.roundRect(cx0, cy0, w, h, 6); ctx.fill();
+  ctx.strokeStyle = '#F5C61D'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.roundRect(cx0, cy0, w, h, 6); ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#FF7A6B';
+  ctx.fillText(lines[0], cx0 + 11, cy0 + 20);
+  ctx.font = '700 10.5px system-ui, sans-serif';
+  ctx.fillStyle = '#FFF3D6';
+  ctx.fillText(lines[1], cx0 + 11, cy0 + 38);
+  ctx.fillText(lines[2], cx0 + 11, cy0 + 53);
+  ctx.restore();
 }
 
 function drawPlot(ctx, sim, plot, water, vt, mode) {
