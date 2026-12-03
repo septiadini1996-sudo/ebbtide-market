@@ -122,9 +122,14 @@ function drawGrade(ctx, vt = 0) {
   warm.addColorStop(0, 'rgba(247,215,116,0.07)');
   warm.addColorStop(1, 'rgba(247,215,116,0)');
   ctx.fillStyle = warm; ctx.fillRect(0, 0, W, 430);
+  // the market sits in a pool of its own warm light at the frame's heart
+  const heart = ctx.createRadialGradient(640, 372, 40, 640, 372, 430);
+  heart.addColorStop(0, 'rgba(255,205,96,0.075)');
+  heart.addColorStop(1, 'rgba(255,205,96,0)');
+  ctx.fillStyle = heart; ctx.fillRect(0, 0, W, H);
   const v = ctx.createRadialGradient(640, 320, 340, 640, 320, 940);
   v.addColorStop(0, 'rgba(6,37,78,0)');
-  v.addColorStop(1, 'rgba(6,37,78,0.17)');
+  v.addColorStop(1, 'rgba(6,37,78,0.185)');
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
 
