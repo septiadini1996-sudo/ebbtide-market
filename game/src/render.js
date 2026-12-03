@@ -172,6 +172,14 @@ function drawSky(ctx, mode, vt = 0) {
   ctx.lineTo(W, 430); ctx.lineTo(0, 430); ctx.closePath(); ctx.fill();
   ctx.fillStyle = 'rgba(217,242,251,0.5)';
   ctx.fillRect(0, 300, W, 3);
+  // distant headlands at the frame edges — low, blue, quiet silhouettes
+  // that give the horizon somewhere to rest besides open water
+  ctx.fillStyle = 'rgba(6,37,78,0.20)';
+  ctx.beginPath(); ctx.ellipse(54, 302, 150, 24, 0, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(1218, 300, 170, 28, 0, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(217,242,251,0.16)';
+  ctx.beginPath(); ctx.ellipse(54, 291, 92, 12, 0, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(1218, 288, 104, 13, 0, Math.PI, Math.PI * 2); ctx.fill();
   // two distant sails on the horizon — the world continues past the frame
   ctx.fillStyle = 'rgba(255,243,214,0.55)';
   for (const [sx, ss] of [[286, 1], [992, 0.7]]) {
@@ -256,6 +264,14 @@ function drawApron(ctx, sim, water, vt) {
   // rim where the island meets the sea, a foam lip along the front edges,
   // and broad specular patches so the mud reads wet, never grey-cardboard.
   const cx = 640, cy = 384;
+  // the island's soft reflection in the sea below its front face — the
+  // water carries a dim copy of the place, broken by the deep gradient
+  const refl = ctx.createRadialGradient(cx, cy + 238, 30, cx, cy + 238, 560);
+  refl.addColorStop(0, 'rgba(6,37,78,0.20)');
+  refl.addColorStop(0.55, 'rgba(6,37,78,0.08)');
+  refl.addColorStop(1, 'rgba(6,37,78,0)');
+  ctx.fillStyle = refl;
+  ctx.beginPath(); ctx.ellipse(cx, cy + 238, 560, 118, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(6,37,78,0.35)';
   diamond(ctx, cx + 12, cy + 20, 1090, 528); ctx.fill();
   ctx.fillStyle = shade(ROAD, 0.52);
@@ -390,6 +406,26 @@ function drawPlot(ctx, sim, plot, water, vt, mode) {
   const tone = [0.78, 0.92, 1.06][plot.elev];
   ctx.fillStyle = shade(ROAD, tone);
   diamond(ctx, x, y, TW - 4, TH - 3); ctx.fill();
+  // bevelled plot edges: a lit rim where dawn catches the top faces and a
+  // shaded rim where the board turns away — every tile gains a cut edge
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255,243,214,0.26)';
+  ctx.beginPath();
+  ctx.moveTo(x - (TW - 4) / 2, y); ctx.lineTo(x, y - (TH - 3) / 2); ctx.lineTo(x + (TW - 4) / 2, y);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(6,37,78,0.20)';
+  ctx.beginPath();
+  ctx.moveTo(x - (TW - 4) / 2, y); ctx.lineTo(x, y + (TH - 3) / 2); ctx.lineTo(x + (TW - 4) / 2, y);
+  ctx.stroke();
+  if (!flooded && plot.building) {
+    // worn traffic lanes polished into the mud by a season of feet —
+    // two soft diagonal sheens crossing each worked plot
+    ctx.strokeStyle = 'rgba(255,243,214,0.10)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - 56, y + 7); ctx.lineTo(x + 48, y - 12); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,243,214,0.07)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x - 38, y + 21); ctx.lineTo(x + 56, y + 1); ctx.stroke();
+    ctx.lineCap = 'butt';
+  }
   if (!flooded) {
     // wetness gradient: mud near the waterline darkens and shines
     if (mode === 'game' && margin < 0.6) {
@@ -796,6 +832,23 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
     ctx.fillStyle = '#ffd98a'; ctx.strokeStyle = 'rgba(6,37,78,0.7)'; ctx.lineWidth = 1;
     for (const wx of [-13, 9]) { ctx.fillRect(wx, -13.5, 5, 7); ctx.strokeRect(wx, -13.5, 5, 7); }
   }
+  // a hanging trade sign over the front of every built stall — a small
+  // navy plaque with a gold initial, the mark of a named shop, not a prop
+  if (b.trade !== 'salt') {
+    ctx.strokeStyle = 'rgba(6,37,78,0.70)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-7, -2); ctx.lineTo(-6, 3);
+    ctx.moveTo(7, -2); ctx.lineTo(6, 3);
+    ctx.stroke();
+    ctx.fillStyle = '#7d6242';
+    ctx.strokeStyle = INK; ctx.lineWidth = 1;
+    ctx.fillRect(-10.5, 3, 21, 11); ctx.strokeRect(-10.5, 3, 21, 11);
+    ctx.fillStyle = CREAM;
+    ctx.font = 'bold 8px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(trade.name.trim()[0], 0, 8.8);
+    ctx.textBaseline = 'alphabetic';
+  }
   ctx.restore();
   drawDeckProps(ctx, plot, x, py);
   // stock crates on the platform edge
@@ -937,6 +990,14 @@ function drawCrowd(ctx, sim, water, vt) {
         const fy = y + 16 + hash2(idx, i * 5 + 2) * 30;
         const bob = Math.sin(vt * 3 + i * 1.7 + idx) * 1.1;
         figure(ctx, fx, fy, 1.35, FIGURE_COLS[Math.floor(hash2(idx, i + 40) * FIGURE_COLS.length)], bob);
+        // some shoppers carry the fair home with them: a small parcel or
+        // shopping bag swinging at the side, cream paper with a gold tie
+        if (i % 3 === 1) {
+          ctx.fillStyle = '#FFF3D6'; ctx.strokeStyle = 'rgba(6,37,78,0.75)'; ctx.lineWidth = 0.9;
+          ctx.fillRect(fx + 6.5, fy - 8 + bob, 6, 8); ctx.strokeRect(fx + 6.5, fy - 8 + bob, 6, 8);
+          ctx.strokeStyle = GOLD; ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(fx + 8, fy - 8 + bob); ctx.quadraticCurveTo(fx + 9.5, fy - 12 + bob, fx + 11, fy - 8 + bob); ctx.stroke();
+        }
         // every fifth shopper carries a hand-lantern through the fair
         if (i % 5 === 2) {
           ctx.fillStyle = 'rgba(249,150,40,0.30)';
