@@ -45,6 +45,7 @@ export function render(ctx, sim, opts = {}) {
   // plots back-to-front
   const order = [...sim.plots].sort((a, b) => (a.row + a.col) - (b.row + b.col));
   for (const plot of order) drawPlot(ctx, sim, plot, water, vt, mode);
+  drawDepthHaze(ctx);
   drawBunting(ctx, sim, vt);
   drawPierAndBoat(ctx, sim, water, vt, mode);
   if (mode === 'game') {
@@ -89,6 +90,40 @@ function drawForeground(ctx, vt) {
     ctx.beginPath(); ctx.arc(mx, my, 1 + hash2(i, 353) * 1.6, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
+  // foreground shore rocks at the frame's lower corners — a near, dark
+  // silhouette layer that brackets the market like a diorama window,
+  // foam worrying at their crowns and kelp standing off the left rock
+  for (const [rx, ry, rw, rh] of [[24, 758, 44, 17], [84, 770, 30, 12], [1256, 762, 48, 19], [1198, 774, 32, 13]]) {
+    ctx.fillStyle = 'rgba(6,37,78,0.88)';
+    ctx.beginPath(); ctx.ellipse(rx, ry, rw, rh, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,243,214,0.75)';
+    for (let d = 0; d < 4; d++) {
+      ctx.beginPath();
+      ctx.arc(rx - rw * 0.5 + d * rw * 0.32 + hash2(d, 557) * 5, ry - rh * 0.72, 1.6 + hash2(d, 563) * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.strokeStyle = 'rgba(31,106,66,0.85)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+  for (let k = 0; k < 5; k++) {
+    const kx = 104 + k * 7;
+    ctx.beginPath(); ctx.moveTo(kx, 782);
+    ctx.quadraticCurveTo(kx - 4 + hash2(k, 569) * 8, 762, kx - 7 + hash2(k, 571) * 14, 744 - hash2(k, 577) * 10);
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+}
+
+function drawDepthHaze(ctx) {
+  // aerial perspective: the back of the board sits farther away, so it
+  // breathes a little sky; the high ground also catches the dawn first
+  const g = ctx.createLinearGradient(0, 150, 0, 390);
+  g.addColorStop(0, 'rgba(217,242,251,0.15)');
+  g.addColorStop(1, 'rgba(217,242,251,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 150, W, 240);
+  const glow = ctx.createRadialGradient(905, 285, 20, 905, 285, 330);
+  glow.addColorStop(0, 'rgba(255,205,96,0.10)');
+  glow.addColorStop(1, 'rgba(255,205,96,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
 }
 
 function drawGrade(ctx, vt = 0) {
@@ -224,6 +259,14 @@ function drawSky(ctx, mode, vt = 0) {
     ctx.globalAlpha = 0.16 - i * 0.018;
     ctx.lineWidth = 2.4;
     ctx.beginPath(); ctx.moveTo(1178 - len / 2 + (hash2(i, 181) - 0.5) * 14, sy); ctx.lineTo(1178 + len / 2 + (hash2(i, 191) - 0.5) * 14, sy); ctx.stroke();
+  }
+  // the glitter path climbs all the way to the horizon under the moon
+  for (let i = 0; i < 5; i++) {
+    const sy = 322 + i * 22 + hash2(i, 193) * 6;
+    const len = 10 + hash2(i, 197) * 22;
+    ctx.globalAlpha = 0.10 - i * 0.012;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(1178 - len / 2 + (hash2(i, 199) - 0.5) * 10, sy); ctx.lineTo(1178 + len / 2 + (hash2(i, 211) - 0.5) * 10, sy); ctx.stroke();
   }
   ctx.globalAlpha = 1; ctx.lineCap = 'butt';
   // sparkle field: tiny sun-glints scattered on the open water
@@ -689,6 +732,10 @@ function drawBuilding(ctx, plot, x, y, flooded, vt, mode) {
     ctx.beginPath();
     ctx.moveTo(-w / 2, 0); ctx.lineTo(-w / 2, -h); ctx.lineTo(w / 2, -h); ctx.lineTo(w / 2, 0); ctx.closePath();
     ctx.fill(); lightWash(-w / 2, -h, w, h); ctx.stroke();
+    // dawn catching the wall's top edge — a hairline of light on every stall
+    ctx.strokeStyle = 'rgba(255,246,220,0.45)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-w / 2, -h); ctx.lineTo(w / 2, -h); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 2;
   };
   const roofTrap = (wTop, wBot, h, col) => {
     // the roof's shaded right slope — volume, not a paper cutout
@@ -997,6 +1044,13 @@ function drawCrowd(ctx, sim, water, vt) {
           ctx.fillRect(fx + 6.5, fy - 8 + bob, 6, 8); ctx.strokeRect(fx + 6.5, fy - 8 + bob, 6, 8);
           ctx.strokeStyle = GOLD; ctx.lineWidth = 1.1;
           ctx.beginPath(); ctx.moveTo(fx + 8, fy - 8 + bob); ctx.quadraticCurveTo(fx + 9.5, fy - 12 + bob, fx + 11, fy - 8 + bob); ctx.stroke();
+        }
+        // straw hats on some of the morning crowd — small gold crowns
+        // that catch the same dawn as the roofs
+        if (i % 4 === 0) {
+          ctx.fillStyle = '#e8c96a'; ctx.strokeStyle = 'rgba(6,37,78,0.7)'; ctx.lineWidth = 0.9;
+          ctx.beginPath(); ctx.ellipse(fx, fy - 22 + bob, 7.5, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(fx, fy - 22 + bob, 3.6, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill(); ctx.stroke();
         }
         // every fifth shopper carries a hand-lantern through the fair
         if (i % 5 === 2) {
